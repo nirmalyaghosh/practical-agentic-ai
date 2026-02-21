@@ -1,8 +1,13 @@
+import hashlib
 import json
 import re
+import time
 
 from datetime import datetime
-from typing import List
+from typing import (
+    List,
+    Optional,
+)
 
 from agentic_fs_archaeologist.app_logger import get_logger
 from agentic_fs_archaeologist.agents.base import ToolBasedAgent
@@ -41,6 +46,12 @@ class ReActAgent(ToolBasedAgent):
         - _compile_results(): Convert history to final result
     """
 
+    def __init__(self, model: Optional[str] = None):
+        super().__init__(model)
+        self.reasoning_cache = {}
+        self.cache_ttl = self.settings.react_cache_ttl
+        self.conversation_id = str(time.time())
+
     def _build_react_prompt(
         self,
         state: AgentState,
@@ -57,6 +68,8 @@ class ReActAgent(ToolBasedAgent):
         Returns:
             Prompt string
         """
+        logger.debug(f"{self.__class__.__name__} building react prompt")
+
         # Build context from state
         context_str = self._format_context(state)
 
@@ -226,14 +239,8 @@ INVALID (will cause errors):
                                 thought=temp_thought)
                             history.observations.append(observation)
                         except Exception as e:
-                            error_observation = ReActObservation(
-                                action=action_name,
-                                result={
-                                    "error":
-                                    f"Batch action failed: {str(e)}"
-                                },
-                                timestamp=datetime.now()
-                            )
+                            error_observation = \
+                                self._create_error_observation(action_name, e)
                             history.observations.append(error_observation)
                             w = f"Batch action '{action_name}' failed: {e}"
                             logger.warning(w)
@@ -251,13 +258,8 @@ INVALID (will cause errors):
                         history.observations.append(observation)
                     except Exception as e:
                         # Add error observation so ReAct can learn and adapt
-                        error_observation = ReActObservation(
-                            action=thought.action,
-                            result={
-                                "error": f"Tool execution failed: {str(e)}"
-                            },
-                            timestamp=datetime.now()
-                        )
+                        error_observation = \
+                            self._create_error_observation(thought.action, e)
                         history.observations.append(error_observation)
                         logger.warning(f"Tool '{thought.action}' failed: {e}")
                         # Continue to next iteration
@@ -282,6 +284,27 @@ INVALID (will cause errors):
                 reasoning=self._extract_reasoning(history),
                 error=str(e)
             )
+
+    def _create_error_observation(
+        self,
+        action: str,
+        error: Exception
+    ) -> ReActObservation:
+        """
+        Helper function to create an error observation from a failed action.
+
+        Args:
+            action: Name of the action that failed
+            error: The exception that was raised
+
+        Returns:
+            ReActObservation with error result
+        """
+        return ReActObservation(
+            action=action,
+            result={"error": f"Action failed: {str(error)}"},
+            timestamp=datetime.now()
+        )
 
     async def _execute_action(
         self,
@@ -554,10 +577,55 @@ INVALID (will cause errors):
             {"role": "user", "content": prompt}
         ]
 
-        thought = await self._call_llm(
-            messages=messages,
-            response_format=ReActThought,
-        )
+        # Check cache first if enabled
+        # (disabled by default due to infinite loop risk)
+        thought = None
+        if self.settings.enable_react_cache:
+            # Conversation depth as:
+            # iteration indicator + unique session identifier
+            progress_indicator = len(history.thoughts)
+            json_str = json.dumps({
+                "conv_id": self.conversation_id,
+                "messages": messages,
+                "progress": progress_indicator
+            }, sort_keys=True)
+            cache_key = hashlib.sha256(json_str.encode()).hexdigest()
+
+            current_time = time.time()
+            if cache_key in self.reasoning_cache:
+                entry = self.reasoning_cache[cache_key]
+                if current_time - entry["timestamp"] < self.cache_ttl:
+                    logger.debug("ReAct reasoning cache hit")
+                    return entry["result"]
+                else:
+                    # Remove expired entry
+                    del self.reasoning_cache[cache_key]
+
+            # Make LLM call and cache result
+            thought = await self._call_llm(
+                messages=messages,
+                response_format=ReActThought,
+            )
+
+            # Cache result
+            self.reasoning_cache[cache_key] = {
+                "result": thought,
+                "timestamp": current_time
+            }
+
+            # Periodic cleanup of expired entries
+            if len(self.reasoning_cache) > 50:
+                self.reasoning_cache = {
+                    k: v for k, v in self.reasoning_cache.items()
+                    if current_time - v["timestamp"] < self.cache_ttl
+                }
+        else:
+            # Make LLM call without caching
+            # (default behavior - safer for dynamic conversations)
+            thought = await self._call_llm(
+                messages=messages,
+                response_format=ReActThought,
+            )
 
         # Log the parsed thought for debugging
         logger.debug(
