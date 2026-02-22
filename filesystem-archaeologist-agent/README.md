@@ -94,6 +94,7 @@ An intelligent filesystem cleanup agent that uses **LLM-driven tool orchestratio
 ### ⚡ What Is Agentic?
 
 **LLM-Driven (Agentic)**:
+- ✓ Discovery strategy (autonomous directory selection, scan depth decisions)
 - ✓ Tool selection (ReAct loop: LLM decides which tool to call next)
 - ✓ Iteration control (LLM decides when exploration is complete)
 - ✓ Memory querying (LLM decides when to check past decisions)
@@ -114,6 +115,15 @@ An intelligent filesystem cleanup agent that uses **LLM-driven tool orchestratio
 - **Validator**: System path blocking, permission verification, protected patterns (.git, .ssh)
 - **HITL**: User approval required for all actions
 - **MVP boundary**: No actual deletion (stops at approval)
+
+## ⚡ Performance Optimisations
+
+### Batch Action Sequences
+The ReAct agents now support executing multiple actions per reasoning iteration, significantly improving efficiency for related operations:
+
+- **ScannerAgent**: Can scan multiple directories and analyze results in one batch
+- **Example**: `{"actions": [{"action": "scan_directory", "action_input": "..."}, {"action": "analyse_directory", "action_input": "..."}]}`
+- **Benefits**: Reduced LLM calls, faster execution, maintained reasoning quality
 
 ---
 

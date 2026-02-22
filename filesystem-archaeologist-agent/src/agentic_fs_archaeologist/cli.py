@@ -1,5 +1,11 @@
 """
 Command-line interface for the Filesystem Archaeologist Agent.
+
+```
+# fs-archaeologist analyze-growth
+# fs-archaeologist analyze-growth --csv-file custom_monitor.csv
+# fs-archaeologist scan --path {path-to-folder-to-scan}
+```
 """
 
 import asyncio
