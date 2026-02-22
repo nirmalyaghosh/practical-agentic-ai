@@ -3,7 +3,9 @@ __pycache__/
 .vscode/
 
 # File extensions to ignore
+*.code-workspace
 *.yml
+*.zip
 
 # Environments
 .env
