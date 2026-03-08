@@ -1,0 +1,24 @@
+# Folders to ignore
+__pycache__/
+.venv/
+.vscode/
+**/logs/
+**/output/
+*.egg-info/
+
+# File extensions to ignore
+*.bak
+*.code-workspace
+*.db
+*.env
+!*.env.example
+*.log
+*.sqlite
+*.yml
+*.zip
+
+# Audio/video files
+*.mp3
+*.mp4
+*.wav
+*.webm

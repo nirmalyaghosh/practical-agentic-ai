@@ -1,0 +1,15 @@
+{
+    "clips": [
+        {
+            "name": "hinton-60min",
+            "url": "https://www.youtube.com/watch?v=qrvK_KuIeJk",
+            "min_speakers": 2,
+            "max_speakers": 3,
+            "questions": [
+                "Who is known as the Godfather of AI?",
+                "What does the interviewee believe is the biggest risk of AI?"
+            ],
+            "ground_truth": "clips/hinton-60min/ground_truth.json"
+        }
+    ]
+}

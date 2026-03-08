@@ -1,0 +1,17 @@
+{
+    "clip_name": "hinton-60min",
+    "speaker_map": {
+        "SPEAKER_00": "Scott Pelley",
+        "SPEAKER_01": "Geoffrey Hinton"
+    },
+    "qna_answers": [
+        {
+            "question": "Who is known as the Godfather of AI?",
+            "speaker_name": "Scott Pelley"
+        },
+        {
+            "question": "What does the interviewee believe is the biggest risk of AI?",
+            "speaker_name": "Geoffrey Hinton"
+        }
+    ]
+}
